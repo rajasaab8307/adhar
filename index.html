@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Aadhaar Scan</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --ink:#0B0F1A;
+  --ink2:#1E2536;
+  --ink3:#2D3550;
+  --mid:#64748B;
+  --border:#2A3245;
+  --teal:#00C9A7;
+  --teal-dim:rgba(0,201,167,.15);
+  --teal-glow:rgba(0,201,167,.35);
+  --amber:#F59E0B;
+  --amber-dim:rgba(245,158,11,.15);
+  --red:#F43F5E;
+  --surface:#151C2C;
+  --surface2:#1A2236;
+  --surface3:#1F2A40;
+  --white:#F0F6FF;
+  --sub:#8896B0;
+  --font:'Plus Jakarta Sans',sans-serif;
+  --r:16px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);background:var(--ink);color:var(--white);touch-action:manipulation}
+
+/* ═══════════════════ SHELL ═══════════════════ */
+.app{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;
+  max-width:430px;margin:0 auto;
+  background:var(--ink);
+  overflow:hidden;
+}
+
+/* ═══════════════════ HEADER ═══════════════════ */
+.hdr{
+  flex-shrink:0;
+  padding:max(14px,env(safe-area-inset-top,14px)) 18px 0;
+  display:flex;align-items:center;gap:12px;
+  background:var(--ink);
+  position:relative;z-index:20;
+}
+.hdr-logo{
+  width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(135deg,var(--teal),#0EA5E9);
+  display:grid;place-items:center;font-size:20px;
+  box-shadow:0 4px 16px rgba(0,201,167,.3);
+  flex-shrink:0;
+}
+.hdr-text{flex:1}
+.hdr-title{font-size:16px;font-weight:800;letter-spacing:-.3px;color:var(--white)}
+.hdr-sub{font-size:11px;color:var(--sub);margin-top:1px;font-weight:500}
+.hdr-gear{
+  width:38px;height:38px;border-radius:10px;
+  background:var(--surface2);border:1px solid var(--border);
+  display:grid;place-items:center;font-size:17px;cursor:pointer;
+  transition:.2s;flex-shrink:0;
+}
+.hdr-gear:active{transform:scale(.92);background:var(--surface3)}
+
+/* ═══════════════════ PROGRESS ═══════════════════ */
+.progress{
+  flex-shrink:0;
+  display:flex;align-items:center;
+  padding:14px 18px 10px;gap:0;
+}
+.pg-step{display:flex;align-items:center;gap:8px;flex:1}
+.pg-dot{
+  width:28px;height:28px;border-radius:50%;
+  display:grid;place-items:center;
+  font-size:11px;font-weight:800;
+  border:2px solid var(--border);
+  color:var(--sub);background:var(--surface2);
+  transition:all .3s;flex-shrink:0;
+}
+.pg-lbl{font-size:12px;font-weight:600;color:var(--sub);transition:color .3s}
+.pg-line{flex:0 0 28px;height:2px;background:var(--border);border-radius:2px;transition:background .4s;margin:0 2px}
+.pg-step.active .pg-dot{background:var(--teal);border-color:var(--teal);color:var(--ink);box-shadow:0 0 0 4px var(--teal-dim)}
+.pg-step.active .pg-lbl{color:var(--teal)}
+.pg-step.done   .pg-dot{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.pg-step.done   .pg-lbl{color:var(--sub)}
+.pg-line.done{background:var(--teal)}
+
+/* ═══════════════════ SCREENS ═══════════════════ */
+.screens{flex:1;position:relative;overflow:hidden;min-height:0}
+.scr{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  opacity:0;pointer-events:none;
+  transform:translateX(40px);
+  transition:opacity .28s ease,transform .28s ease;
+}
+.scr.active{opacity:1;pointer-events:all;transform:none}
+.scr.back{transform:translateX(-40px)}
+
+/* ═══════════════════ CAMERA SCREEN ═══════════════════ */
+.cam-wrap{flex:1;display:flex;flex-direction:column;padding:10px 14px 0;gap:10px;min-height:0}
+.cam-top{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.cam-title{font-size:15px;font-weight:700}
+.tag{
+  padding:4px 12px;border-radius:30px;
+  font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+}
+.tag-f{background:var(--teal-dim);color:var(--teal);border:1px solid var(--teal-glow)}
+.tag-b{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,158,11,.35)}
+
+/* thumbnail strip */
+.thumbs{display:flex;gap:8px;flex-shrink:0}
+.thumb{
+  flex:1;height:48px;border-radius:10px;
+  background:var(--surface2);border:1.5px dashed var(--border);
+  overflow:hidden;position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+.thumb img{width:100%;height:100%;object-fit:cover;display:none}
+.thumb img.on{display:block}
+.thumb .tl{
+  position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(0deg,rgba(0,0,0,.7),transparent);
+  font-size:9px;font-weight:700;color:#fff;text-align:center;
+  padding:3px 0;letter-spacing:.5px;text-transform:uppercase;
+}
+.thumb .te{font-size:10px;color:var(--sub);font-weight:600}
+.thumb.captured{border-style:solid;border-color:var(--teal);box-shadow:0 0 0 1px var(--teal-dim)}
+
+/* viewport */
+.vport{
+  flex:1;min-height:0;
+  border-radius:18px;overflow:hidden;
+  background:var(--ink2);
+  position:relative;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+  border:1px solid var(--border);
+}
+video{width:100%;height:100%;object-fit:cover;display:none}
+video.on{display:block}
+canvas{display:none}
+.v-idle{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:radial-gradient(ellipse at 50% 60%,#1a2236 0%,var(--ink2) 100%);
+}
+.v-idle-ring{
+  width:72px;height:72px;border-radius:50%;
+  border:2px dashed rgba(0,201,167,.25);
+  display:grid;place-items:center;
+  background:rgba(0,201,167,.06);
+  font-size:30px;
+}
+.v-idle p{font-size:13px;color:var(--sub);font-weight:500}
+
+/* scan frame */
+.v-frame{position:absolute;inset:0;pointer-events:none;display:none}
+.v-frame.on{display:block}
+.fc{position:absolute;width:24px;height:24px;border-color:var(--teal);border-style:solid}
+.fc.tl{top:14px;left:14px;border-width:3px 0 0 3px;border-radius:5px 0 0 0}
+.fc.tr{top:14px;right:14px;border-width:3px 3px 0 0;border-radius:0 5px 0 0}
+.fc.bl{bottom:14px;left:14px;border-width:0 0 3px 3px;border-radius:0 0 0 5px}
+.fc.br{bottom:14px;right:14px;border-width:0 3px 3px 0;border-radius:0 0 5px 0}
+.v-beam{
+  position:absolute;left:14px;right:14px;height:2px;top:14px;
+  background:linear-gradient(90deg,transparent,var(--teal),transparent);
+  box-shadow:0 0 10px var(--teal-glow);
+  animation:beam 2s ease-in-out infinite;
+}
+@keyframes beam{0%{top:14px;opacity:1}48%{opacity:.5}100%{top:calc(100% - 16px);opacity:1}}
+
+.v-prev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.v-prev.on{display:block}
+.v-ok{
+  position:absolute;top:10px;right:10px;
+  background:var(--teal);color:var(--ink);
+  font-size:11px;font-weight:800;padding:5px 13px;
+  border-radius:30px;display:none;
+  box-shadow:0 3px 12px rgba(0,201,167,.4);
+}
+.v-ok.on{display:block}
+
+/* camera tip */
+.cam-tip{
+  flex-shrink:0;
+  display:flex;align-items:center;gap:8px;
+  padding:8px 12px;
+  background:var(--surface2);border-radius:10px;border:1px solid var(--border);
+}
+.cam-tip span{font-size:16px}
+.cam-tip p{font-size:11px;color:var(--sub);font-weight:500;line-height:1.4}
+
+/* ═══════════════════ BOTTOM BAR ═══════════════════ */
+.bot{
+  flex-shrink:0;
+  padding:10px 14px calc(10px + var(--safe-b));
+  display:flex;gap:9px;align-items:center;
+  background:linear-gradient(0deg,var(--ink) 80%,transparent);
+}
+.btn{
+  border:none;cursor:pointer;font-family:var(--font);font-weight:700;
+  border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .15s,opacity .15s;
+  -webkit-user-select:none;font-size:14px;
+}
+.btn:active{transform:scale(.95)}
+.btn:disabled{opacity:.35;pointer-events:none}
+
+.btn-ico{
+  width:46px;height:46px;flex-shrink:0;
+  background:var(--surface2);color:var(--white);
+  border:1px solid var(--border);font-size:18px;border-radius:13px;
+}
+.btn-ico:active{background:var(--surface3)}
+
+.btn-pri{
+  flex:1;height:46px;
+  background:linear-gradient(135deg,var(--teal) 0%,#0EA5E9 100%);
+  color:var(--ink);
+  box-shadow:0 4px 18px rgba(0,201,167,.35);
+}
+.btn-pri:active{box-shadow:0 2px 8px rgba(0,201,167,.2)}
+
+.btn-sec{
+  flex:1;height:46px;
+  background:var(--surface2);color:var(--white);
+  border:1px solid var(--border);
+}
+
+.btn-amber{
+  flex:1;height:46px;
+  background:linear-gradient(135deg,var(--amber),#FBBF24);
+  color:var(--ink);
+  box-shadow:0 4px 18px rgba(245,158,11,.3);
+}
+
+/* ═══════════════════ EXPORT SCREEN ═══════════════════ */
+.exp-wrap{flex:1;display:flex;flex-direction:column;padding:10px 14px 0;gap:12px;min-height:0;overflow:hidden}
+
+.exp-cards{display:flex;gap:10px;flex-shrink:0}
+.exp-card{
+  flex:1;border-radius:14px;overflow:hidden;
+  aspect-ratio:16/9;position:relative;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.3);
+}
+.exp-card img{width:100%;height:100%;object-fit:cover}
+.exp-card .elabel{
+  position:absolute;top:6px;left:6px;
+  background:rgba(0,0,0,.65);backdrop-filter:blur(4px);
+  color:#fff;font-size:9px;font-weight:800;
+  padding:3px 9px;border-radius:20px;
+  letter-spacing:.5px;text-transform:uppercase;
+}
+
+/* settings group */
+.sgroup{display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.srow{display:flex;gap:10px}
+.sfield{flex:1;display:flex;flex-direction:column;gap:5px}
+.slabel{font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px}
+.sinput,.sselect{
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:11px;padding:10px 13px;
+  font-family:var(--font);font-size:13px;color:var(--white);
+  outline:none;width:100%;transition:border-color .2s,box-shadow .2s;
+  -webkit-appearance:none;appearance:none;
+}
+.sinput:focus,.sselect:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-dim)}
+.sinput::placeholder{color:var(--sub)}
+.sselect option{background:var(--ink2)}
+
+.url-row{position:relative}
+.url-hint{
+  position:absolute;right:11px;top:50%;transform:translateY(-50%);
+  font-size:11px;font-weight:700;color:var(--teal);cursor:pointer;
+}
+
+/* export action buttons */
+.exp-actions{
+  margin-top:auto;
+  display:flex;flex-direction:column;gap:9px;flex-shrink:0;
+  padding-bottom:calc(10px + var(--safe-b));
+  padding-top:2px;
+}
+.xbtn{
+  width:100%;height:50px;border-radius:15px;
+  border:none;cursor:pointer;font-family:var(--font);
+  font-size:14px;font-weight:800;color:var(--ink);
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  transition:transform .15s,opacity .15s;letter-spacing:-.1px;
+}
+.xbtn:active{transform:scale(.97)}
+.xbtn:disabled{opacity:.35;pointer-events:none}
+.xbtn-sheets{background:linear-gradient(135deg,var(--teal),#0EA5E9);box-shadow:0 5px 20px rgba(0,201,167,.3)}
+.xbtn-excel{background:linear-gradient(135deg,#16A34A,#4ADE80);box-shadow:0 5px 20px rgba(22,163,74,.25)}
+.xbadge{background:rgba(11,15,26,.25);padding:2px 8px;border-radius:7px;font-size:10px;letter-spacing:.5px}
+.xor{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--sub);font-weight:500}
+.xor::before,.xor::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ═══════════════════ SETTINGS DRAWER ═══════════════════ */
+.drawer-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.65);
+  z-index:100;display:none;backdrop-filter:blur(2px);
+}
+.drawer-bg.open{display:block}
+.drawer{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(100%);
+  width:100%;max-width:430px;
+  background:var(--surface);
+  border-radius:22px 22px 0 0;
+  border-top:1px solid var(--border);
+  border-left:1px solid var(--border);
+  border-right:1px solid var(--border);
+  padding:0 0 calc(24px + var(--safe-b));
+  z-index:101;
+  transition:transform .32s cubic-bezier(.32,1,.25,1);
+  max-height:90vh;overflow-y:auto;
+}
+.drawer.open{transform:translateX(-50%) translateY(0)}
+
+.drawer-handle{
+  width:38px;height:4px;border-radius:2px;
+  background:var(--border);margin:12px auto 20px;
+}
+.drawer-title{
+  font-size:16px;font-weight:800;
+  padding:0 20px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+}
+.drawer-section{padding:16px 20px;border-bottom:1px solid var(--border)}
+.drawer-section:last-child{border-bottom:none}
+.ds-head{
+  font-size:11px;font-weight:800;color:var(--sub);
+  text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;
+  display:flex;align-items:center;gap:6px;
+}
+.ds-grid{display:flex;flex-direction:column;gap:10px}
+.ds-row{display:flex;gap:10px}
+.ds-field{flex:1;display:flex;flex-direction:column;gap:5px}
+.ds-label{font-size:11px;font-weight:600;color:var(--sub)}
+.ds-input,.ds-select{
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:11px;padding:11px 13px;
+  font-family:var(--font);font-size:13px;color:var(--white);
+  outline:none;width:100%;transition:border-color .2s,box-shadow .2s;
+  -webkit-appearance:none;appearance:none;
+}
+.ds-input:focus,.ds-select:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-dim)}
+.ds-input::placeholder{color:var(--sub)}
+.ds-select option{background:var(--ink2)}
+
+/* toggle */
+.ds-toggle-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+.ds-toggle-info{display:flex;flex-direction:column;gap:2px}
+.ds-toggle-title{font-size:13px;font-weight:600}
+.ds-toggle-desc{font-size:11px;color:var(--sub)}
+.toggle{
+  width:44px;height:26px;border-radius:13px;
+  background:var(--border);position:relative;cursor:pointer;
+  transition:background .2s;flex-shrink:0;border:none;
+  outline:none;appearance:none;-webkit-appearance:none;
+}
+.toggle::after{
+  content:'';position:absolute;top:3px;left:3px;
+  width:20px;height:20px;border-radius:50%;
+  background:#fff;transition:transform .2s,background .2s;
+}
+.toggle.on{background:var(--teal)}
+.toggle.on::after{transform:translateX(18px)}
+
+/* camera options */
+.cam-opts{display:flex;gap:8px;flex-wrap:wrap}
+.cam-opt{
+  flex:1;min-width:80px;
+  padding:9px 8px;border-radius:10px;
+  background:var(--surface2);border:1.5px solid var(--border);
+  font-family:var(--font);font-size:12px;font-weight:600;color:var(--sub);
+  cursor:pointer;text-align:center;transition:.2s;
+}
+.cam-opt.sel{border-color:var(--teal);color:var(--teal);background:var(--teal-dim)}
+
+/* Apps script pre */
+.script-pre{
+  background:var(--ink2);border-radius:12px;padding:14px;
+  overflow-x:auto;border:1px solid var(--border);margin-top:8px;
+}
+.script-pre pre{font-size:11px;color:#7DD3FC;white-space:pre;line-height:1.7;font-family:monospace}
+
+/* ═══════════════════ TOAST ═══════════════════ */
+#toast{
+  position:fixed;bottom:calc(22px + var(--safe-b));left:50%;
+  transform:translateX(-50%) translateY(70px);
+  background:var(--surface3);border:1px solid var(--border);
+  color:var(--white);border-radius:12px;
+  padding:11px 18px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:8px;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  z-index:200;white-space:nowrap;max-width:88vw;
+}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.ok  {border-color:var(--teal);background:rgba(0,201,167,.15)}
+#toast.err {border-color:var(--red); background:rgba(244,63,94,.12)}
+
+.spin{width:15px;height:15px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ═══════════════════ HELPERS ═══════════════════ */
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-logo">🪪</div>
+    <div class="hdr-text">
+      <div class="hdr-title">Aadhaar Scanner</div>
+      <div class="hdr-sub">Capture · Sheets · Excel</div>
+    </div>
+    <div class="hdr-gear" id="btn-gear" onclick="openDrawer()">⚙️</div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress">
+    <div class="pg-step active" id="pg1">
+      <div class="pg-dot">1</div>
+      <div class="pg-lbl">Front</div>
+    </div>
+    <div class="pg-line" id="pgl1"></div>
+    <div class="pg-step" id="pg2">
+      <div class="pg-dot">2</div>
+      <div class="pg-lbl">Back</div>
+    </div>
+    <div class="pg-line" id="pgl2"></div>
+    <div class="pg-step" id="pg3">
+      <div class="pg-dot">3</div>
+      <div class="pg-lbl">Export</div>
+    </div>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="screens">
+
+    <!-- ── SCREEN 1: FRONT ── -->
+    <div class="scr active" id="s1">
+      <div class="cam-wrap">
+        <div class="cam-top">
+          <div class="cam-title">Capture Front Side</div>
+          <span class="tag tag-f">FRONT</span>
+        </div>
+        <div class="thumbs">
+          <div class="thumb" id="tb1-f">
+            <img id="ti-f" alt=""><span class="te" id="te-f">Front</span>
+            <div class="tl">Front</div>
+          </div>
+          <div class="thumb" id="tb1-b">
+            <img id="ti-b" alt=""><span class="te" id="te-b">Back</span>
+            <div class="tl">Back</div>
+          </div>
+        </div>
+        <div class="vport">
+          <video id="vid1" autoplay playsinline muted></video>
+          <canvas id="cvs1"></canvas>
+          <img id="prv1" class="v-prev" alt="">
+          <div class="v-ok" id="ok1">✓ Captured</div>
+          <div class="v-idle" id="idle1">
+            <div class="v-idle-ring">📷</div>
+            <p>Tap to start camera</p>
+          </div>
+          <div class="v-frame" id="fr1">
+            <div class="fc tl"></div><div class="fc tr"></div>
+            <div class="fc bl"></div><div class="fc br"></div>
+            <div class="v-beam"></div>
+          </div>
+        </div>
+        <div class="cam-tip" id="tip1">
+          <span>💡</span><p>Hold the card flat · Good lighting · Avoid glare</p>
+        </div>
+      </div>
+      <div class="bot">
+        <button class="btn btn-ico hide" id="btn1-retake" onclick="retake(1)" title="Retake">↺</button>
+        <button class="btn btn-pri" id="btn1-main" onclick="camAction(1)">📷 Start Camera</button>
+        <button class="btn btn-amber hide" id="btn1-next" onclick="goStep(2)">Next →</button>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 2: BACK ── -->
+    <div class="scr" id="s2">
+      <div class="cam-wrap">
+        <div class="cam-top">
+          <div class="cam-title">Capture Back Side</div>
+          <span class="tag tag-b">BACK</span>
+        </div>
+        <div class="thumbs">
+          <div class="thumb" id="tb2-f">
+            <img id="ti2-f" alt=""><span class="te" id="te2-f">Front</span>
+            <div class="tl">Front</div>
+          </div>
+          <div class="thumb" id="tb2-b">
+            <img id="ti2-b" alt=""><span class="te" id="te2-b">Back</span>
+            <div class="tl">Back</div>
+          </div>
+        </div>
+        <div class="vport">
+          <video id="vid2" autoplay playsinline muted></video>
+          <canvas id="cvs2"></canvas>
+          <img id="prv2" class="v-prev" alt="">
+          <div class="v-ok" id="ok2">✓ Captured</div>
+          <div class="v-idle" id="idle2">
+            <div class="v-idle-ring">📷</div>
+            <p>Tap to start camera</p>
+          </div>
+          <div class="v-frame" id="fr2">
+            <div class="fc tl"></div><div class="fc tr"></div>
+            <div class="fc bl"></div><div class="fc br"></div>
+            <div class="v-beam"></div>
+          </div>
+        </div>
+        <div class="cam-tip" id="tip2">
+          <span>💡</span><p>Flip the card · Keep address side clearly visible</p>
+        </div>
+      </div>
+      <div class="bot">
+        <button class="btn btn-ico" onclick="goStep(1)" title="Back">←</button>
+        <button class="btn btn-ico hide" id="btn2-retake" onclick="retake(2)" title="Retake">↺</button>
+        <button class="btn btn-pri" id="btn2-main" onclick="camAction(2)">📷 Start Camera</button>
+        <button class="btn btn-amber hide" id="btn2-next" onclick="goStep(3)">Export →</button>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 3: EXPORT ── -->
+    <div class="scr" id="s3">
+      <div class="exp-wrap">
+        <div class="exp-cards">
+          <div class="exp-card"><img id="ec-f" alt=""><div class="elabel">Front</div></div>
+          <div class="exp-card"><img id="ec-b" alt=""><div class="elabel">Back</div></div>
+        </div>
+
+        <!-- Quick settings inline -->
+        <div class="sgroup">
+          <div class="srow">
+            <div class="sfield">
+              <div class="slabel">Person Name</div>
+              <input class="sinput" id="s-name" type="text" placeholder="e.g. Raj Kumar">
+            </div>
+            <div class="sfield">
+              <div class="slabel">Quality</div>
+              <select class="sselect" id="s-quality">
+                <option value="0.5">Fast</option>
+                <option value="0.75" selected>Balanced</option>
+                <option value="0.92">Best</option>
+              </select>
+            </div>
+          </div>
+          <div class="sfield">
+            <div class="slabel">Apps Script URL <span class="url-hint" onclick="openDrawer('script')">Setup ↗</span></div>
+            <div class="url-row">
+              <input class="sinput" id="s-url" type="url" placeholder="https://script.google.com/macros/s/…">
+            </div>
+          </div>
+          <div class="srow">
+            <div class="sfield">
+              <div class="slabel">Sheet Name</div>
+              <input class="sinput" id="s-sheet" value="Aadhaar Records" placeholder="Sheet1">
+            </div>
+            <div class="sfield">
+              <div class="slabel">Filename Prefix</div>
+              <input class="sinput" id="s-prefix" value="Aadhaar" placeholder="Record">
+            </div>
+          </div>
+        </div>
+
+        <div class="exp-actions">
+          <button class="xbtn xbtn-sheets" id="xbtn-sheets" onclick="uploadSheets()">
+            <span>📤 Upload to Google Sheets</span>
+          </button>
+          <div class="xor">or download locally</div>
+          <button class="xbtn xbtn-excel" id="xbtn-excel" onclick="exportExcel()">
+            <span>⬇️ Save as Excel</span>
+            <span class="xbadge">.XLSX</span>
+          </button>
+        </div>
+      </div>
+      <div class="bot" style="padding-top:0">
+        <button class="btn btn-ico" onclick="goStep(2)" title="Back">←</button>
+        <button class="btn btn-sec" onclick="resetAll()" style="flex:1;height:46px">🔄 Scan New Card</button>
+      </div>
+    </div>
+
+  </div><!-- /screens -->
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div id="toast"><span id="t-i">ℹ️</span><span id="t-m"></span></div>
+
+<!-- SETTINGS DRAWER -->
+<div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div>
+<div class="drawer" id="drw">
+  <div class="drawer-handle"></div>
+  <div class="drawer-title">⚙️ Settings</div>
+
+  <!-- Camera settings -->
+  <div class="drawer-section">
+    <div class="ds-head">📷 Camera</div>
+    <div class="ds-grid">
+      <div class="ds-row">
+        <div class="ds-field">
+          <div class="ds-label">Facing mode</div>
+          <div class="cam-opts">
+            <div class="cam-opt sel" id="opt-env" onclick="setCamFace('environment')">Rear 🔭</div>
+            <div class="cam-opt" id="opt-usr" onclick="setCamFace('user')">Front 🤳</div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-row">
+        <div class="ds-field">
+          <div class="ds-label">Resolution</div>
+          <select class="ds-select" id="d-res">
+            <option value="720">720p (fast)</option>
+            <option value="1080" selected>1080p (recommended)</option>
+            <option value="2160">4K (slow)</option>
+          </select>
+        </div>
+        <div class="ds-field">
+          <div class="ds-label">Image format</div>
+          <select class="ds-select" id="d-fmt">
+            <option value="jpeg" selected>JPEG</option>
+            <option value="png">PNG (larger)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export settings -->
+  <div class="drawer-section">
+    <div class="ds-head">📊 Export</div>
+    <div class="ds-grid">
+      <div class="ds-toggle-row">
+        <div class="ds-toggle-info">
+          <div class="ds-toggle-title">Include timestamp in Excel</div>
+          <div class="ds-toggle-desc">Adds capture date/time to each row</div>
+        </div>
+        <button class="toggle on" id="tog-ts" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="ds-toggle-row">
+        <div class="ds-toggle-info">
+          <div class="ds-toggle-title">Add watermark to images</div>
+          <div class="ds-toggle-desc">Stamps "SCANNED" on saved photos</div>
+        </div>
+        <button class="toggle" id="tog-wm" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="ds-toggle-row">
+        <div class="ds-toggle-info">
+          <div class="ds-toggle-title">Auto-download Excel after capture</div>
+          <div class="ds-toggle-desc">Skip export screen, save instantly</div>
+        </div>
+        <button class="toggle" id="tog-auto" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="ds-row">
+        <div class="ds-field">
+          <div class="ds-label">Excel row height (px)</div>
+          <select class="ds-select" id="d-rowh">
+            <option value="120">120 – compact</option>
+            <option value="160" selected>160 – standard</option>
+            <option value="200">200 – large</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Script -->
+  <div class="drawer-section" id="script-section">
+    <div class="ds-head">🔗 Google Apps Script</div>
+    <div class="ds-grid">
+      <div class="ds-field">
+        <div class="ds-label">Web App URL</div>
+        <input class="ds-input" id="d-url" type="url" placeholder="https://script.google.com/macros/s/…">
+      </div>
+      <div class="ds-field">
+        <div class="ds-label">Sheet name</div>
+        <input class="ds-input" id="d-sheet" value="Aadhaar Records">
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div class="ds-label" style="margin-bottom:6px">Paste this script into Apps Script editor ↓</div>
+      <div class="script-pre">
+        <pre>function doPost(e){
+  var d=JSON.parse(e.postData.contents);
+  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  var sh=ss.getSheetByName(d.sheetName)||ss.getActiveSheet();
+  if(sh.getLastRow()===0)
+    sh.appendRow(['Timestamp','Name','Front','Back']);
+  sh.appendRow([new Date(d.timestamp),d.name,
+    d.frontImage,d.backImage]);
+  return ContentService
+    .createTextOutput(JSON.stringify({status:'ok'}))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+function doGet(e){
+  return ContentService
+    .createTextOutput(JSON.stringify({status:'ready'}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:var(--sub);line-height:1.7">
+        1. Go to <strong style="color:var(--white)">script.google.com</strong> → New project<br>
+        2. Paste code above → Deploy → New deployment<br>
+        3. Type: <strong style="color:var(--white)">Web app</strong> · Execute: <strong style="color:var(--white)">Me</strong> · Access: <strong style="color:var(--white)">Anyone</strong><br>
+        4. Copy Web App URL → paste above
+      </div>
+    </div>
+  </div>
+
+  <!-- About -->
+  <div class="drawer-section">
+    <div class="ds-head">ℹ️ About</div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.8">
+      <strong style="color:var(--white)">Aadhaar Scanner v2.0</strong><br>
+      Capture both sides of your Aadhaar card and export the data to Google Sheets or as an Excel (.xlsx) file with images embedded directly in cells.<br><br>
+      All processing happens <strong style="color:var(--teal)">entirely on your device</strong>. No data is stored or transmitted except when you press Upload.
+    </div>
+  </div>
+
+</div><!-- /drawer -->
+
+<script>
+// ── State ───────────────────────────────────
+let imgFront=null, imgBack=null;
+let streams={1:null,2:null};
+let camState={1:'idle',2:'idle'}; // idle | live | captured
+let camFace='environment';
+
+// ── Helpers ─────────────────────────────────
+const $=id=>document.getElementById(id);
+let _tt;
+function toast(m,t='',d=3200){
+  const e=$('toast');
+  $('t-i').textContent={ok:'✅',err:'❌'}[t]||'ℹ️';
+  $('t-m').textContent=m;
+  e.className='show'+(t?' '+t:'');
+  clearTimeout(_tt);_tt=setTimeout(()=>e.className='',d);
+}
+
+// ── Progress ─────────────────────────────────
+function setStep(n){
+  [1,2,3].forEach(i=>{
+    const p=$('pg'+i),sc=$('s'+i);
+    p.className='pg-step'+(i===n?' active':i<n?' done':'');
+    p.querySelector('.pg-dot').innerHTML=i<n?'✓':i;
+    sc.className='scr'+(i===n?' active':i<n?' back':'');
+  });
+  $('pgl1').className='pg-line'+(n>1?' done':'');
+  $('pgl2').className='pg-line'+(n>2?' done':'');
+}
+
+function goStep(n){
+  // stop any live camera when leaving that screen
+  if(n===2&&streams[1]){stopCam(1)}
+  if(n===1&&streams[2]){stopCam(2)}
+  if(n===3){
+    $('ec-f').src=imgFront||'';
+    $('ec-b').src=imgBack||'';
+    // sync drawer URL → inline
+    if($('d-url').value)$('s-url').value=$('d-url').value;
+    if($('d-sheet').value)$('s-sheet').value=$('d-sheet').value;
+  }
+  setStep(n);
+}
+
+// ── Camera ───────────────────────────────────
+function getRes(){return parseInt($('d-res')?.value||'1080')}
+function getFmt(){return $('d-fmt')?.value||'jpeg'}
+
+async function startCam(n){
+  const v=$('vid'+n),fr=$('fr'+n),idle=$('idle'+n);
+  const res=getRes();
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:camFace},width:{ideal:res===2160?3840:res===1080?1920:1280},height:{ideal:res===2160?2160:res===1080?1080:720}},
+      audio:false
+    });
+    streams[n]=s;
+    v.srcObject=s;v.classList.add('on');
+    idle.style.display='none';fr.classList.add('on');
+    camState[n]='live';
+    return true;
+  }catch(e){
+    toast('Camera denied — please allow access','err');return false;
+  }
+}
+
+function stopCam(n){
+  if(streams[n]){streams[n].getTracks().forEach(t=>t.stop());streams[n]=null;}
+  $('vid'+n).classList.remove('on');
+  $('fr'+n).classList.remove('on');
+}
+
+function snap(n){
+  const v=$('vid'+n),c=$('cvs'+n);
+  const fmt=getFmt();
+  const q=parseFloat($('s-quality')?.value||$('d-rowh')?.value||'0.75');
+  c.width=v.videoWidth||1920;c.height=v.videoHeight||1080;
+  const ctx=c.getContext('2d');
+  ctx.drawImage(v,0,0,c.width,c.height);
+  // watermark
+  if($('tog-wm')?.classList.contains('on')){
+    ctx.save();
+    ctx.globalAlpha=0.18;
+    ctx.fillStyle='#fff';
+    ctx.font=`bold ${Math.round(c.width/14)}px sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.translate(c.width/2,c.height/2);ctx.rotate(-Math.PI/8);
+    ctx.fillText('SCANNED',0,0);
+    ctx.restore();
+  }
+  return c.toDataURL('image/'+fmt, fmt==='png'?1:parseFloat($('s-quality')?.value||'0.75'));
+}
+
+async function camAction(n){
+  const btn=$('btn'+n+'-main');
+  if(camState[n]==='idle'){
+    btn.disabled=true;
+    btn.innerHTML='<div class="spin"></div> Starting…';
+    const ok=await startCam(n);
+    btn.disabled=false;
+    if(!ok){btn.innerHTML='📷 Start Camera';return;}
+    btn.innerHTML='⚡ Capture Photo';
+    camState[n]='live';
+    toast('Align card inside the frame','',2500);
+  } else if(camState[n]==='live'){
+    const img=snap(n);
+    stopCam(n);
+    if(n===1){imgFront=img;syncThumb('f',img);}
+    else{imgBack=img;syncThumb('b',img);}
+    // show preview
+    const p=$('prv'+n),ok=$('ok'+n),idle=$('idle'+n);
+    p.src=img;p.classList.add('on');
+    ok.classList.add('on');
+    idle.style.display='none';
+    // button swap
+    btn.classList.add('hide');
+    $('btn'+n+'-retake').classList.remove('hide');
+    $('btn'+n+'-next').classList.remove('hide');
+    camState[n]='captured';
+    toast(n===1?'Front captured! 👌 Tap Next →':'Both sides captured! 👏 Tap Export →','ok');
+    // auto-download if enabled
+    if($('tog-auto')?.classList.contains('on')&&n===2&&imgFront&&imgBack){
+      goStep(3);setTimeout(exportExcel,400);
+    }
+  }
+}
+
+function retake(n){
+  const p=$('prv'+n),ok=$('ok'+n),idle=$('idle'+n),btn=$('btn'+n+'-main');
+  p.classList.remove('on');p.src='';
+  ok.classList.remove('on');
+  idle.style.display='flex';
+  btn.innerHTML='📷 Start Camera';btn.classList.remove('hide');btn.disabled=false;
+  $('btn'+n+'-retake').classList.add('hide');
+  $('btn'+n+'-next').classList.add('hide');
+  camState[n]='idle';
+  if(n===1){imgFront=null;clearThumb('f');}
+  else{imgBack=null;clearThumb('b');}
+}
+
+// thumbnails
+function syncThumb(side,img){
+  [$('ti-'+side),$('ti2-'+side)].forEach(el=>{if(el){el.src=img;el.classList.add('on');}});
+  [$('te-'+side),$('te2-'+side)].forEach(el=>{if(el)el.style.display='none';});
+  [$('tb1-'+side),$('tb2-'+side)].forEach(el=>{if(el)el.classList.add('captured');});
+}
+function clearThumb(side){
+  [$('ti-'+side),$('ti2-'+side)].forEach(el=>{if(el){el.classList.remove('on');el.src='';}});
+  [$('te-'+side),$('te2-'+side)].forEach(el=>{if(el)el.style.display='';});
+  [$('tb1-'+side),$('tb2-'+side)].forEach(el=>{if(el)el.classList.remove('captured');});
+}
+
+// ── Camera facing ────────────────────────────
+function setCamFace(f){
+  camFace=f;
+  $('opt-env').classList.toggle('sel',f==='environment');
+  $('opt-usr').classList.toggle('sel',f==='user');
+}
+
+// ── Reset ────────────────────────────────────
+function resetAll(){
+  [1,2].forEach(n=>{
+    stopCam(n);retake(n);
+  });
+  imgFront=null;imgBack=null;
+  // reset export buttons
+  [['xbtn-sheets','<span>📤 Upload to Google Sheets</span>'],
+   ['xbtn-excel','<span>⬇️ Save as Excel</span><span class="xbadge">.XLSX</span>']
+  ].forEach(([id,html])=>{
+    const b=$(id);b.disabled=false;b.innerHTML=html;
+    b.style.background='';b.style.boxShadow='';
+  });
+  setStep(1);
+  toast('Ready to scan a new card');
+}
+
+// ── Google Sheets ────────────────────────────
+async function uploadSheets(){
+  const url=($('s-url').value||$('d-url').value).trim();
+  if(!url){toast('Enter your Apps Script URL in settings','err');return;}
+  if(!imgFront||!imgBack){toast('Both sides must be captured first','err');return;}
+  const name=($('s-name').value||'Unknown').trim();
+  const sheet=($('s-sheet').value||'Aadhaar Records').trim();
+  const btn=$('xbtn-sheets');
+  btn.disabled=true;btn.innerHTML='<div class="spin"></div><span>Uploading…</span>';
+  try{
+    await fetch(url,{method:'POST',mode:'no-cors',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({timestamp:new Date().toISOString(),name,sheetName:sheet,frontImage:imgFront,backImage:imgBack})
+    });
+    btn.innerHTML='✅ Uploaded!';
+    btn.style.background='linear-gradient(135deg,#16A34A,#4ADE80)';
+    toast('Uploaded to Google Sheets 🎉','ok',5000);
+  }catch(e){
+    btn.disabled=false;btn.innerHTML='<span>📤 Upload to Google Sheets</span>';
+    toast('Upload failed — check URL','err',4000);
+  }
+}
+
+// ── Excel export ─────────────────────────────
+async function exportExcel(){
+  if(!imgFront||!imgBack){toast('Both sides must be captured','err');return;}
+  const btn=$('xbtn-excel');
+  btn.disabled=true;btn.innerHTML='<div class="spin"></div><span>Building…</span>';
+  toast('Generating Excel with embedded images…','',4000);
+  try{
+    const name=($('s-name').value||'Unknown').trim();
+    const prefix=($('s-prefix').value||'Aadhaar').trim();
+    const rowH=parseInt($('d-rowh')?.value||'160');
+    const inclTS=$('tog-ts')?.classList.contains('on');
+    const wb=new ExcelJS.Workbook();
+    wb.creator='Aadhaar Scanner v2';wb.created=new Date();
+    const ws=wb.addWorksheet('Aadhaar Records');
+    ws.getColumn('A').width=22;ws.getColumn('B').width=24;
+    ws.getColumn('C').width=55;ws.getColumn('D').width=55;
+    const brd={top:{style:'thin',color:{argb:'FF2A3245'}},bottom:{style:'thin',color:{argb:'FF2A3245'}},left:{style:'thin',color:{argb:'FF2A3245'}},right:{style:'thin',color:{argb:'FF2A3245'}}};
+    const hBrd={top:{style:'medium',color:{argb:'FF00C9A7'}},bottom:{style:'medium',color:{argb:'FF00C9A7'}},left:{style:'thin',color:{argb:'FF2A3245'}},right:{style:'thin',color:{argb:'FF2A3245'}}};
+    // Title
+    ws.mergeCells('A1:D1');
+    Object.assign(ws.getCell('A1'),{
+      value:'AADHAAR CARD RECORD',
+      font:{name:'Calibri',bold:true,size:16,color:{argb:'FF00C9A7'}},
+      fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FF0B0F1A'}},
+      alignment:{horizontal:'center',vertical:'middle'},
+      border:brd
+    });ws.getRow(1).height=38;
+    // Meta
+    ws.mergeCells('A2:D2');
+    Object.assign(ws.getCell('A2'),{
+      value:`Name: ${name}${inclTS?'   |   Captured: '+new Date().toLocaleString('en-IN'):''}`,
+      font:{name:'Calibri',size:10,color:{argb:'FF64748B'},italic:true},
+      fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FF151C2C'}},
+      alignment:{horizontal:'center',vertical:'middle'},border:brd
+    });ws.getRow(2).height=20;
+    // Headers
+    const hr=ws.addRow(['Timestamp','Person Name','Front Side','Back Side']);
+    hr.height=28;
+    hr.eachCell(c=>{c.font={name:'Calibri',bold:true,size:11,color:{argb:'FF00C9A7'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1E2536'}};c.border=hBrd;c.alignment={horizontal:'center',vertical:'middle'};});
+    // Data row
+    const dr=ws.addRow([inclTS?new Date().toLocaleString('en-IN'):' ',name,'','']);
+    dr.height=rowH;
+    dr.eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF151C2C'}};c.border=brd;c.alignment={horizontal:'center',vertical:'middle'};c.font={name:'Calibri',size:10,color:{argb:'FFF0F6FF'}};});
+    // Embed images
+    const fmtStr=getFmt();
+    const stripPfx=s=>s.split(',')[1];
+    const fId=wb.addImage({base64:stripPfx(imgFront),extension:fmtStr==='png'?'png':'jpeg'});
+    const bId=wb.addImage({base64:stripPfx(imgBack), extension:fmtStr==='png'?'png':'jpeg'});
+    const r=dr.number-1;
+    ws.addImage(fId,{tl:{col:2,row:r},br:{col:3,row:r+1},editAs:'oneCell'});
+    ws.addImage(bId,{tl:{col:3,row:r},br:{col:4,row:r+1},editAs:'oneCell'});
+    // Footer
+    const fr=ws.addRow(['Generated by Aadhaar Scanner v2  •  Authorised use only','','','']);
+    ws.mergeCells(`A${fr.number}:D${fr.number}`);
+    Object.assign(ws.getCell(`A${fr.number}`),{
+      font:{name:'Calibri',size:9,color:{argb:'FF64748B'},italic:true},
+      fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FF0B0F1A'}},
+      alignment:{horizontal:'center',vertical:'middle'},border:brd
+    });fr.height=18;
+    // Write & download
+    const buf=await wb.xlsx.writeBuffer();
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`${prefix}_${name.replace(/[^a-z0-9]/gi,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    btn.disabled=false;btn.innerHTML='✅ Excel Saved!';
+    btn.style.background='linear-gradient(135deg,#166534,#4ADE80)';
+    toast('Excel downloaded with embedded images 📊','ok',5000);
+  }catch(err){
+    console.error(err);
+    btn.disabled=false;btn.innerHTML='<span>⬇️ Save as Excel</span><span class="xbadge">.XLSX</span>';
+    toast('Excel error: '+err.message,'err',5000);
+  }
+}
+
+// ── Drawer ───────────────────────────────────
+function openDrawer(sec){
+  $('dbg').classList.add('open');
+  $('drw').classList.add('open');
+  if(sec==='script'){
+    setTimeout(()=>$('script-section').scrollIntoView({behavior:'smooth'}),350);
+  }
+}
+function closeDrawer(){
+  $('dbg').classList.remove('open');
+  $('drw').classList.remove('open');
+  // sync drawer URL → inline fields
+  if($('d-url').value)$('s-url').value=$('d-url').value;
+  if($('d-sheet').value)$('s-sheet').value=$('d-sheet').value;
+}
+
+// Sync inline URL → drawer
+$('s-url').addEventListener('input',()=>$('d-url').value=$('s-url').value);
+$('s-sheet').addEventListener('input',()=>$('d-sheet').value=$('s-sheet').value);
+</script>
+</body>
+</html>
